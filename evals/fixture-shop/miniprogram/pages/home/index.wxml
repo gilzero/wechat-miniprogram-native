@@ -1,0 +1,7 @@
+<nav-header title="小店" />
+<view class="content">
+  <van-search value="{{keyword}}" placeholder="搜索商品" bind:search="onSearch" />
+  <van-card wx:for="{{products}}" wx:key="id" title="{{item.title}}" price="{{item.price}}" thumb="{{item.thumb}}">
+    <view slot="footer"><van-button size="mini" bind:click="addToCart">加入购物车</van-button></view>
+  </van-card>
+</view>

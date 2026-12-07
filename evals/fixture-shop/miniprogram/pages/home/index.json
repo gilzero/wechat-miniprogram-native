@@ -1,0 +1,1 @@
+{ "usingComponents": { "van-search": "@vant/weapp/search/index", "van-card": "@vant/weapp/card/index", "van-button": "@vant/weapp/button/index" } }

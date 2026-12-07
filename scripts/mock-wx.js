@@ -7,24 +7,50 @@
 //   page.onLoad({ id: '101' })
 //   checkRoutes('miniprogram')  // [] or a list of unregistered or misused route targets
 //
+// Several pages can be loaded together: each keeps its own wx, calls and storage, and they
+// share required modules as in a real app. Call resetModules() (or pass fresh: true) to
+// start the next scenario with those modules reloaded.
+//
 // Options:
 //   storage    initial storage entries, e.g. { settings: { theme: 'dark' } }
 //   fail       wx method names whose calls invoke `fail` instead of `success`
 //   results    success payloads by method name, e.g. { showModal: { confirm: true } }
 //   wx         replacement implementations by method name
 //   stack      getCurrentPages().length (1 = opened directly from a share or scan)
+//   app        object returned by getApp(); pass one object to several pages to share it
+//   fresh      reload modules required by earlier page loads
 //   sdkVersion SDKVersion reported by getAppBaseInfo and getSystemInfoSync
 const fs = require('node:fs')
 const path = require('node:path')
 
+// Modules pulled in by page loads, so resetModules can evict their state.
+const pageModules = new Set()
+
+function resetModules() {
+  for (const modulePath of pageModules) delete require.cache[modulePath]
+  pageModules.clear()
+}
+
+class MockFailure {
+  constructor(reason) {
+    this.reason = reason
+  }
+}
+
 function setPath(target, keyPath, value) {
-  const keys = keyPath.replace(/\[(\d+)\]/g, '.$1').split('.')
+  const keys = []
+  for (const [, index, name] of keyPath.matchAll(/\[(\d+)\]|([^.[\]]+)/g)) {
+    keys.push(index === undefined ? name : Number(index))
+  }
   const last = keys.pop()
   let node = target
-  for (const key of keys) {
-    if (node[key] === undefined || node[key] === null) node[key] = {}
+  keys.forEach((key, position) => {
+    if (node[key] === undefined || node[key] === null) {
+      const nextKey = keys[position + 1] ?? last
+      node[key] = typeof nextKey === 'number' ? [] : {}
+    }
     node = node[key]
-  }
+  })
   node[last] = value
 }
 
@@ -34,18 +60,20 @@ function loadPage(pageFile, options = {}) {
   const failing = new Set(options.fail ?? [])
   const results = options.results ?? {}
   const sdkVersion = options.sdkVersion ?? '3.0.0'
+  const app = options.app ?? { globalData: {} }
 
   // Like wx, async-style methods return a promise only when called without callbacks.
   const asyncCall = (name, action) => (arg = {}) => {
     calls.push({ name, arg })
     const usesCallbacks = Boolean(arg.success || arg.fail || arg.complete)
-    if (failing.has(name)) {
-      const error = { errMsg: `${name}:fail mocked` }
+    const outcome = failing.has(name) ? new MockFailure('mocked') : action?.(arg)
+    if (outcome instanceof MockFailure) {
+      const error = { errMsg: `${name}:fail ${outcome.reason}` }
       arg.fail?.(error)
       arg.complete?.(error)
       return usesCallbacks ? undefined : Promise.reject(error)
     }
-    const result = { errMsg: `${name}:ok`, ...(action?.(arg) ?? {}), ...(results[name] ?? {}) }
+    const result = { errMsg: `${name}:ok`, ...(outcome ?? {}), ...(results[name] ?? {}) }
     arg.success?.(result)
     arg.complete?.(result)
     return usesCallbacks ? undefined : Promise.resolve(result)
@@ -60,7 +88,9 @@ function loadPage(pageFile, options = {}) {
     getStorageSync: syncCall('getStorageSync', (key) => storage.get(key) ?? ''),
     setStorageSync: syncCall('setStorageSync', (key, data) => void storage.set(key, data)),
     removeStorageSync: syncCall('removeStorageSync', (key) => void storage.delete(key)),
-    getStorage: asyncCall('getStorage', ({ key }) => ({ data: storage.get(key) })),
+    getStorage: asyncCall('getStorage', ({ key }) =>
+      storage.has(key) ? { data: storage.get(key) } : new MockFailure('data not found')
+    ),
     setStorage: asyncCall('setStorage', ({ key, data }) => void storage.set(key, data)),
     removeStorage: asyncCall('removeStorage', ({ key }) => void storage.delete(key)),
     getAppBaseInfo: syncCall('getAppBaseInfo', () => ({ SDKVersion: sdkVersion })),
@@ -80,7 +110,13 @@ function loadPage(pageFile, options = {}) {
 
   let definition
   let isComponent = false
-  globalThis.wx = wx
+  // Page code reads these globals when it runs, so each handler call reinstalls its own page's.
+  const activate = () => {
+    globalThis.wx = wx
+    globalThis.getApp = () => app
+    globalThis.getCurrentPages = () => Array.from({ length: options.stack ?? 1 }, () => ({}))
+  }
+  activate()
   globalThis.Page = (pageDefinition) => {
     definition = pageDefinition
   }
@@ -88,15 +124,31 @@ function loadPage(pageFile, options = {}) {
     definition = componentDefinition
     isComponent = true
   }
-  globalThis.getApp = () => ({ globalData: {} })
-  globalThis.getCurrentPages = () => Array.from({ length: options.stack ?? 1 }, () => ({}))
 
+  if (options.fresh) resetModules()
   const resolved = path.resolve(pageFile)
-  delete require.cache[resolved]
+  // The cache is keyed by real path, which differs when the project sits behind a symlink.
+  delete require.cache[require.resolve(resolved)]
+  const loadedBefore = new Set(Object.keys(require.cache))
   require(resolved)
+  for (const modulePath of Object.keys(require.cache)) {
+    if (!loadedBefore.has(modulePath)) pageModules.add(modulePath)
+  }
   if (!definition) throw new Error(`${pageFile} did not call Page() or Component()`)
 
-  let page
+  const page = {}
+  const bindHandlers = (source) =>
+    Object.fromEntries(
+      Object.entries(source).map(([name, member]) => [
+        name,
+        typeof member === 'function'
+          ? (...args) => {
+              activate()
+              return member.apply(page, args)
+            }
+          : member
+      ])
+    )
   if (isComponent) {
     // Component pages keep handlers in `methods` and property defaults in `properties`.
     const propertyDefaults = Object.fromEntries(
@@ -105,17 +157,19 @@ function loadPage(pageFile, options = {}) {
         typeof spec === 'object' && spec !== null && 'value' in spec ? spec.value : undefined
       ])
     )
-    page = { ...definition.methods, lifetimes: definition.lifetimes ?? {} }
+    Object.assign(page, bindHandlers(definition.methods ?? {}), {
+      lifetimes: bindHandlers(definition.lifetimes ?? {})
+    })
     page.data = { ...propertyDefaults, ...structuredClone(definition.data ?? {}) }
   } else {
-    page = Object.create(definition)
+    Object.assign(page, bindHandlers(definition))
     page.data = structuredClone(definition.data ?? {})
   }
   page.setData = (patch, callback) => {
     for (const [keyPath, value] of Object.entries(patch)) setPath(page.data, keyPath, value)
     callback?.()
   }
-  return { page, wx, calls, storage }
+  return { page, wx, calls, storage, app }
 }
 
 function listFiles(directory, extension) {
@@ -153,9 +207,10 @@ function checkRoutes(miniprogramRoot) {
   for (const file of listFiles(miniprogramRoot, '.wxml')) {
     const sourceDirectory = path.posix.dirname(path.relative(miniprogramRoot, file).split(path.sep).join('/'))
     for (const [tag] of fs.readFileSync(file, 'utf8').matchAll(/<navigator\b[^>]*>/g)) {
-      const url = tag.match(/\burl="([^"]*)"/)?.[1]
+      const attribute = (name) => tag.match(new RegExp(`(?<![\\w-])${name}=(["'])(.*?)\\1`))?.[2]
+      const url = attribute('url')
       if (!url) continue
-      const openType = tag.match(/\bopen-type="([^"]*)"/)?.[1] ?? 'navigate'
+      const openType = attribute('open-type') ?? 'navigate'
       const method = { navigate: 'navigateTo', redirect: 'redirectTo', switchTab: 'switchTab', reLaunch: 'reLaunch' }[openType]
       if (method) checkTarget(file, sourceDirectory, method, url)
     }
@@ -169,4 +224,4 @@ function checkRoutes(miniprogramRoot) {
   return problems
 }
 
-module.exports = { loadPage, checkRoutes }
+module.exports = { loadPage, checkRoutes, resetModules }

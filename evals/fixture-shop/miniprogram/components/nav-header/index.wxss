@@ -1,0 +1,5 @@
+/* @file: index.wxss */
+/* @desc: custom header styles */
+.header { position: fixed; top: 0; left: 0; right: 0; height: 44px; background: #ff6a00; color: #fff; display: flex; align-items: center; justify-content: center; z-index: 10; }
+.back { position: absolute; left: 24rpx; font-size: 48rpx; }
+.title { font-size: 17px; font-weight: 600; }

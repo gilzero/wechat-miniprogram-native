@@ -1,0 +1,7 @@
+<nav-header title="我的" />
+<view class="content">
+  <van-cell-group>
+    <van-cell title="收货地址" is-link />
+    <van-cell title="联系客服" is-link />
+  </van-cell-group>
+</view>

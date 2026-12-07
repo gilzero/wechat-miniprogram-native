@@ -1,0 +1,5 @@
+/* @file: index.wxss */
+/* @desc: custom tab bar styles */
+.tab-bar { position: fixed; bottom: 0; left: 0; right: 0; height: 96rpx; display: flex; background: #fff; border-radius: 32rpx 32rpx 0 0; box-shadow: 0 -4rpx 16rpx rgba(0, 0, 0, 0.08); }
+.tab { flex: 1; text-align: center; line-height: 96rpx; color: #999; }
+.tab.active { color: #ff6a00; font-weight: 600; }

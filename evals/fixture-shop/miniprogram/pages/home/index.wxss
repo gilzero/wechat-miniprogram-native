@@ -1,0 +1,3 @@
+/* @file: index.wxss */
+/* @desc: home page layout */
+.content { padding-top: 88px; padding-bottom: 120rpx; }

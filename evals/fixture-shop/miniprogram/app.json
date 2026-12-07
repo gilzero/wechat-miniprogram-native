@@ -1,0 +1,14 @@
+{
+  "pages": ["pages/home/index", "pages/orders/index", "pages/profile/index"],
+  "window": { "navigationStyle": "custom" },
+  "tabBar": {
+    "custom": true,
+    "list": [
+      { "pagePath": "pages/home/index", "text": "首页" },
+      { "pagePath": "pages/orders/index", "text": "订单" },
+      { "pagePath": "pages/profile/index", "text": "我的" }
+    ]
+  },
+  "usingComponents": { "nav-header": "/components/nav-header/index" },
+  "sitemapLocation": "sitemap.json"
+}

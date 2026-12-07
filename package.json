@@ -1,0 +1,23 @@
+{
+  "name": "wechat-miniprogram-native-skill",
+  "version": "1.0.1",
+  "description": "Agent skill for designing and building native WeChat Mini Programs with stock controls",
+  "private": true,
+  "repository": "github:gilzero/wechat-miniprogram-native",
+  "bin": {
+    "wechat-miniprogram-native-skill": "bin/install.js"
+  },
+  "files": [
+    "SKILL.md",
+    "references",
+    "scripts",
+    "agents",
+    "bin"
+  ],
+  "scripts": {
+    "test": "bun test"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

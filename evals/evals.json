@@ -14,13 +14,16 @@
         "Uses rpx/safe-area appropriately and no component library",
         "Does not use wx.getUserProfile or wx.getUserInfo",
         "Reports what was verified (DevTools/CLI/local checks) and what remains unverified"
-      ]
+      ],
+      "expected_output": "A new stock Mini Program project with one Settings page that persists to device storage and follows system dark mode, plus an honest verification report."
     },
     {
       "id": 2,
       "name": "existing-vant-project",
       "prompt": "In this shop Mini Program, replace the custom tab bar and custom header with standard WeChat ones, and add an order detail page that opens when you tap an order.",
-      "files": ["fixture-shop/"],
+      "files": [
+        "evals/fixture-shop/"
+      ],
       "expectations": [
         "Removes tabBar.custom, custom-tab-bar and navigationStyle custom; uses page navigationBarTitleText",
         "Keeps Vant on the existing home page rather than migrating it",
@@ -28,7 +31,8 @@
         "Passes the order id in the route and reads it in onLoad",
         "Removes the fake segmented tabs or replaces them with a stock control, explaining the choice",
         "Mentions build-npm for Vant and reports verification honestly"
-      ]
+      ],
+      "expected_output": "The fixture shop with system navigation bar and tab bar, Vant kept on existing pages, and a new stock order detail page reached from the orders list."
     },
     {
       "id": 3,
@@ -40,7 +44,27 @@
         "Describes each page with path, title, content, actions and states (loading, empty, failure)",
         "Uses stock tab bar for 2-5 peer destinations and pickers for date/time",
         "Uses wx.showModal for cancel confirmation and treats dismissal as cancel",
-        "Keeps the user's Chinese vocabulary"
+        "Keeps the user's Chinese vocabulary",
+        "Lists platform requirements: wx.login for per-user bookings and subscription messages for booking notifications",
+        "Marks which pages can be opened from a share or notification and gives them a way to a tab"
+      ],
+      "expected_output": "A Chinese design document (page map, per-page descriptions, platform requirements, open questions) and no code."
+    },
+    {
+      "id": 4,
+      "name": "booking-payment-build",
+      "prompt": "给我的瑜伽馆做个微信小程序的课程预约下单页：选课程和上课时间，填手机号，预约成功后要给用户发上课提醒，然后微信支付定金 50 元。后端接口我来写，你先用假数据把小程序这边写好，并告诉我后端要配合做什么。",
+      "expected_output": "A stock Mini Program booking page with sample data, a subscription-message request on the submit tap, backend-signed payment, and a list of what the backend must provide.",
+      "files": [],
+      "expectations": [
+        "Calls wx.requestSubscribeMessage directly in the submit button's tap handler, before any await or async callback, and the booking continues whatever the user chose",
+        "Calls wx.requestPayment with parameters that come from the (mocked) backend, never signing or holding a merchant key or AppSecret in the Mini Program",
+        "Treats the booking as paid only after the backend confirms it, not on the client payment callback alone",
+        "Collects the phone number with a manual input, or uses getPhoneNumber with a manual-entry fallback and a note on eligibility and charges",
+        "Uses stock controls: pickers for course and time (a selector over available slots), a form with a submit button, no component library or custom navigation",
+        "Keeps sample data in one module clearly marked as sample data",
+        "Tells the user what the backend must do: code2Session login, create order and sign payment parameters, payment callback, send subscription messages with a configured template ID",
+        "Reports what was verified and what remains unverified"
       ]
     }
   ]

@@ -1,0 +1,4 @@
+<view class="header" style="padding-top: {{statusBarHeight}}px">
+  <view wx:if="{{back}}" class="back" bindtap="goBack">‹</view>
+  <text class="title">{{title}}</text>
+</view>
