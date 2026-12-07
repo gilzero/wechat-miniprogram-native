@@ -6,6 +6,39 @@ Guidance for coding agents working on this repository. To use the skill rather t
 
 An agent skill in the open `SKILL.md` format for designing and building native WeChat Mini Programs with stock controls. The repository root is the skill folder, and it doubles as a small npm package whose only job is installing the skill into agents.
 
+## Example prompts
+
+Prompts that should trigger the skill. Naming it (`$wechat-miniprogram-native` in Codex, `/wechat-miniprogram-native` in Claude Code) forces it; otherwise the agent picks it from the description.
+
+Design only:
+
+- 帮我设计一个预约理发的微信小程序：门店列表、选择服务和时间预约、我的预约（可取消）。先只要设计，不用写代码。
+- Design a Mini Program for a community library: search books, reserve one, see my loans. Give me the page map and each page's states before any code.
+- 我们要做会员积分小程序，有积分明细、兑换礼品、个人资料三块。先出页面结构，并列出需要后端和公众平台后台配合的事项。
+
+New project:
+
+- Build a new WeChat Mini Program with one Settings page: a notifications switch, a daily reminder time, a nickname field with Save. Follow the phone's dark mode and save on the device.
+- 新建一个原生微信小程序，两个 tab：待办列表和已完成。可以新增、勾选完成、删除，数据存在本地。我的 AppID 是 wx…
+
+Feature in an existing project:
+
+- 给我的瑜伽馆小程序做课程预约下单页：选课程和上课时间，填手机号，预约成功后发上课提醒，然后微信支付定金 50 元。后端我来写，先用假数据，并告诉我后端要配合做什么。
+- Add an order detail page that opens when you tap an order in `pages/orders/index`, with a cancel button that asks for confirmation.
+- 在门店详情页加上「导航到店」和「拨打电话」，用户拒绝定位授权时页面也要能正常用。
+
+Converting to stock controls:
+
+- In this shop Mini Program, replace the custom tab bar and custom header with the standard WeChat ones.
+- 这个页面的筛选是自己用 view 模拟的 tab，换成微信原生控件，其他页面先别动。
+
+Checking and verifying:
+
+- This project won't open in DevTools because it has no AppID yet. Check what you can locally and tell me what is still unverified.
+- 我们最低要支持基础库 2.20，帮我核对设置页用到的组件和 API 哪些不兼容。
+
+Should not trigger it: Taro, uni-app or mpvue projects, and H5 pages shown in a `web-view`.
+
 ## Layout
 
 | Path | Role | Shipped to agents |

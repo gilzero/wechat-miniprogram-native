@@ -19,6 +19,7 @@ Start at the directory containing `project.config.json` and read its `appid` fir
 - Preserve the source layout and the JS or TS toolchain.
 - Leave an existing app-wide `usingComponents` registration in place and register nothing new globally.
 - Editing a screen that uses library components for another reason is not a migration: keep its components.
+- Do not add `"style": "v2"` to a project that uses a component library. It restyles the built-in controls those libraries wrap, and Vant Weapp's setup tells users to remove it.
 - When replacing custom chrome with the system navigation bar or tab bar:
   - delete the custom component (`custom-tab-bar/`, the header component) and its registration;
   - move each title it showed into that page's `navigationBarTitleText`;
@@ -177,8 +178,9 @@ console.log(checkRoutes('miniprogram'))
 - Several pages can be loaded in one script, for example a list and the detail page that edits its records. Each keeps its own `calls` and `storage`, they share required modules such as the sample-data module, and passing the same `app` object to each shares `getApp()`.
 - Call `resetModules()` or pass `fresh: true` to start the next scenario from unmodified modules.
 - `wx.getStorage` fails for a key that was never stored, as on a device.
+- Save the check script in the project (for example `checks/` or `tests/`), loading `mock-wx.js` from a path given by an environment variable or argument, and list the scenarios it covers in the report. A claim that checks passed is only useful if the user can rerun them.
 - Stack traces printed while a simulated failure runs come from the page's own error logging and are expected; judge the run by its assertions.
 
 ### On a device, and reporting
 
-For a device-dependent interaction such as keyboard input, privacy authorization or camera capture, verify in WeChat on an available target device. State which flows and environments were exercised and identify anything still unverified. Upload and release are separate operations requiring a release request.
+For a device-dependent interaction such as keyboard input, privacy authorization or camera capture, verify in WeChat on an available target device. State which flows and environments were exercised and identify anything still unverified. When you replaced or removed something the user did not name, such as a simulated control on a screen you were changing, say what you did and why, so the user can ask for it back. Upload and release are separate operations requiring a release request.
