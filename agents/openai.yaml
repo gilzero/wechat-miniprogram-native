@@ -1,0 +1,4 @@
+interface:
+  display_name: "Native WeChat Mini Programs"
+  short_description: "Design and build with stock WeChat controls"
+  default_prompt: "Use $wechat-miniprogram-native to design and build a Mini Program with stock WeChat controls."

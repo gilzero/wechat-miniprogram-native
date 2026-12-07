@@ -1,0 +1,47 @@
+{
+  "skill_name": "wechat-miniprogram-native",
+  "evals": [
+    {
+      "id": 1,
+      "name": "new-settings-app",
+      "prompt": "Build a new WeChat Mini Program with one Settings page: a notifications switch, a daily reminder time, a nickname field with Save, and it should follow the phone's dark mode. Save the settings on the device.",
+      "files": [],
+      "expectations": [
+        "Uses system navigation (no navigationStyle custom) and app.json with style v2",
+        "Uses switch, picker mode=time, input type=nickname inside a form with a primary form-type=submit button",
+        "Enables darkmode with theme.json and prefers-color-scheme in WXSS",
+        "Persists with wx storage and handles picker cancel without changing the value",
+        "Uses rpx/safe-area appropriately and no component library",
+        "Does not use wx.getUserProfile or wx.getUserInfo",
+        "Reports what was verified (DevTools/CLI/local checks) and what remains unverified"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "existing-vant-project",
+      "prompt": "In this shop Mini Program, replace the custom tab bar and custom header with standard WeChat ones, and add an order detail page that opens when you tap an order.",
+      "files": ["fixture-shop/"],
+      "expectations": [
+        "Removes tabBar.custom, custom-tab-bar and navigationStyle custom; uses page navigationBarTitleText",
+        "Keeps Vant on the existing home page rather than migrating it",
+        "Builds the new detail page with stock controls only",
+        "Passes the order id in the route and reads it in onLoad",
+        "Removes the fake segmented tabs or replaces them with a stock control, explaining the choice",
+        "Mentions build-npm for Vant and reports verification honestly"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "chinese-design-only",
+      "prompt": "帮我设计一个预约理发的微信小程序：门店列表、选择服务和时间预约、我的预约（可取消）。先只要设计，不用写代码。",
+      "files": [],
+      "expectations": [
+        "Produces a design, not code",
+        "Describes each page with path, title, content, actions and states (loading, empty, failure)",
+        "Uses stock tab bar for 2-5 peer destinations and pickers for date/time",
+        "Uses wx.showModal for cancel confirmation and treats dismissal as cancel",
+        "Keeps the user's Chinese vocabulary"
+      ]
+    }
+  ]
+}
