@@ -115,6 +115,64 @@ test('named calls fail when listed in fail', async () => {
   assert.equal(page.data.restoreError, 'getStorage:fail mocked')
 })
 
+const NETWORK_PAGE_SOURCE = `
+Page({
+  data: {},
+  loadWithCallback() {
+    this.task = wx.request({ url: 'https://example.test/orders', success: (response) => this.setData({ response }) })
+  },
+  async loadWithAwait() {
+    this.setData({ awaited: await wx.request({ url: 'https://example.test/orders' }) })
+  },
+  login() {
+    this.loginReturn = wx.login({ success: ({ code }) => this.setData({ code }) })
+  },
+  async back() {
+    try {
+      await wx.navigateBack()
+      this.setData({ back: 'ok' })
+    } catch (error) {
+      this.setData({ back: error.errMsg })
+    }
+  }
+})
+`
+
+test('request and login use callbacks and never return a promise', async () => {
+  writeFile('pages/network/index.js', NETWORK_PAGE_SOURCE)
+  const { page } = loadPage(pagePath('network'), {
+    results: { request: { statusCode: 200, data: [] }, login: { code: 'abc' } }
+  })
+  page.loadWithCallback()
+  assert.equal(page.data.response.statusCode, 200)
+  assert.equal(typeof page.task.abort, 'function')
+  assert.equal(typeof page.task.then, 'undefined')
+
+  await page.loadWithAwait()
+  assert.equal(page.data.awaited.statusCode, undefined)
+
+  page.login()
+  assert.equal(page.data.code, 'abc')
+  assert.equal(page.loginReturn, undefined)
+})
+
+test('navigateBack fails when the stack holds one page', async () => {
+  writeFile('pages/network/index.js', NETWORK_PAGE_SOURCE)
+  const direct = loadPage(pagePath('network'), { stack: 1 })
+  await direct.page.back()
+  assert.equal(direct.page.data.back, 'navigateBack:fail cannot navigate back at first page')
+
+  const nested = loadPage(pagePath('network'), { stack: 2 })
+  await nested.page.back()
+  assert.equal(nested.page.data.back, 'ok')
+})
+
+test('system info replacements return objects synchronously', () => {
+  const { wx } = loadPage(pagePath('list'), { results: { getWindowInfo: { windowWidth: 390 } } })
+  assert.equal(wx.getWindowInfo().windowWidth, 390)
+  assert.deepEqual(wx.getDeviceInfo(), {})
+})
+
 test('checkRoutes reads the url attribute in either quote style', () => {
   writeFile(
     'app.json',

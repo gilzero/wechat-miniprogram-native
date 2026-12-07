@@ -9,17 +9,19 @@ It follows the open `SKILL.md` format, so the same folder works in Claude Code, 
 One command installs it for every supported agent found on your machine:
 
 ```bash
-npx github:gilzero/wechat-miniprogram-native
+npx --yes github:gilzero/wechat-miniprogram-native
 ```
+
+To upgrade, run the same command again: it fetches the latest version, replaces the installed copy and prints the old and new version numbers. `--yes` skips npm's confirmation, so the command also works when a coding agent runs it for you.
 
 Name agents to pick them, or install into a project instead of your user folder:
 
 ```bash
-npx github:gilzero/wechat-miniprogram-native claude codex
+npx --yes github:gilzero/wechat-miniprogram-native claude codex
 ```
 
 ```bash
-npx github:gilzero/wechat-miniprogram-native --project
+npx --yes github:gilzero/wechat-miniprogram-native --project
 ```
 
 Start a new agent session afterwards.
@@ -32,6 +34,7 @@ Start a new agent session afterwards.
 | `--force` | Replace an existing symlink that points elsewhere. |
 | `--uninstall` | Remove the skill from the selected agents. |
 | `--dry-run` | Show what would change. |
+| `--version` | Print the version the installer carries. |
 
 ### Where it goes
 
@@ -42,11 +45,11 @@ Start a new agent session afterwards.
 | Gemini CLI | `~/.agents/skills/` | `.agents/skills/` |
 | Google Antigravity | `~/.gemini/config/skills/` | `.agents/skills/` |
 
-Only `SKILL.md`, `references/`, `scripts/` and `agents/` are copied.
+Only `SKILL.md`, `references/`, `scripts/` and `agents/` are copied, plus a `.version` file recording what was installed.
 
 ### Other ways to install
 
-With the [`skills`](https://github.com/vercel-labs/skills) CLI:
+With the [`skills`](https://github.com/vercel-labs/skills) CLI, which copies the whole repository including `evals/` and `tests/`, and upgrades with `npx skills update`:
 
 ```bash
 npx skills add gilzero/wechat-miniprogram-native -g -a claude-code -a codex -a gemini-cli -a antigravity

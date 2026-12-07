@@ -7,6 +7,10 @@
 //   page.onLoad({ id: '101' })
 //   checkRoutes('miniprogram')  // [] or a list of unregistered or misused route targets
 //
+// As on a device, wx.request, uploadFile, downloadFile, connectSocket and login never return a
+// promise (await gives no response; wrap them in a Promise), and wx.navigateBack fails when
+// the page stack holds one page.
+//
 // Several pages can be loaded together: each keeps its own wx, calls and storage, and they
 // share required modules as in a real app. Call resetModules() (or pass fresh: true) to
 // start the next scenario with those modules reloaded.
@@ -29,6 +33,18 @@ const pageModules = new Set()
 function resetModules() {
   for (const modulePath of pageModules) delete require.cache[modulePath]
   pageModules.clear()
+}
+
+// Documented as not supporting promise style; the first four return a task object instead.
+// Synchronous despite having no Sync suffix; each returns an object.
+const SYNC_OBJECT_APIS = ['getWindowInfo', 'getDeviceInfo', 'getSystemSetting', 'getAppAuthorizeSetting', 'getMenuButtonBoundingClientRect']
+
+const TASK_APIS = new Set(['request', 'uploadFile', 'downloadFile', 'connectSocket'])
+const CALLBACK_ONLY_APIS = new Set([...TASK_APIS, 'login'])
+
+function createTask() {
+  const ignore = () => {}
+  return { abort: ignore, onHeadersReceived: ignore, offHeadersReceived: ignore, onProgressUpdate: ignore, offProgressUpdate: ignore }
 }
 
 class MockFailure {
@@ -62,21 +78,23 @@ function loadPage(pageFile, options = {}) {
   const sdkVersion = options.sdkVersion ?? '3.0.0'
   const app = options.app ?? { globalData: {} }
 
-  // Like wx, async-style methods return a promise only when called without callbacks.
+  // Like wx, async-style methods return a promise only when called without callbacks,
+  // and callback-only methods never do.
   const asyncCall = (name, action) => (arg = {}) => {
     calls.push({ name, arg })
-    const usesCallbacks = Boolean(arg.success || arg.fail || arg.complete)
+    const callbackOnlyReturn = TASK_APIS.has(name) ? createTask() : undefined
+    const usesCallbacks = CALLBACK_ONLY_APIS.has(name) || Boolean(arg.success || arg.fail || arg.complete)
     const outcome = failing.has(name) ? new MockFailure('mocked') : action?.(arg)
     if (outcome instanceof MockFailure) {
       const error = { errMsg: `${name}:fail ${outcome.reason}` }
       arg.fail?.(error)
       arg.complete?.(error)
-      return usesCallbacks ? undefined : Promise.reject(error)
+      return usesCallbacks ? callbackOnlyReturn : Promise.reject(error)
     }
     const result = { errMsg: `${name}:ok`, ...(outcome ?? {}), ...(results[name] ?? {}) }
     arg.success?.(result)
     arg.complete?.(result)
-    return usesCallbacks ? undefined : Promise.resolve(result)
+    return usesCallbacks ? callbackOnlyReturn : Promise.resolve(result)
   }
   const syncCall = (name, action) => (...args) => {
     calls.push({ name, args })
@@ -93,6 +111,10 @@ function loadPage(pageFile, options = {}) {
     ),
     setStorage: asyncCall('setStorage', ({ key, data }) => void storage.set(key, data)),
     removeStorage: asyncCall('removeStorage', ({ key }) => void storage.delete(key)),
+    navigateBack: asyncCall('navigateBack', () =>
+      (options.stack ?? 1) <= 1 ? new MockFailure('cannot navigate back at first page') : undefined
+    ),
+    ...Object.fromEntries(SYNC_OBJECT_APIS.map((name) => [name, syncCall(name, () => ({ ...results[name] }))])),
     getAppBaseInfo: syncCall('getAppBaseInfo', () => ({ SDKVersion: sdkVersion })),
     getSystemInfoSync: syncCall('getSystemInfoSync', () => ({ SDKVersion: sdkVersion })),
     canIUse: syncCall('canIUse', () => true),

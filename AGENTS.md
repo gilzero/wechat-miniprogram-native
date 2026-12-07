@@ -56,6 +56,7 @@ Should not trigger it: Taro, uni-app or mpvue projects, and H5 pages shown in a 
 ## Commands
 
 - `bun test` runs the script tests. They use `node:test`, so `node --test tests/mock-wx.test.js` also works; keep both passing.
+- Install or upgrade for a user with `npx --yes github:gilzero/wechat-miniprogram-native`; the same command does both and prints the versions.
 - `node bin/install.js --dry-run` shows where the skill would be installed. `--project <dir>` targets a scratch folder for testing; avoid installing into real agent folders while testing.
 - There is no build step, no lint config and no database, so there are no migrations.
 

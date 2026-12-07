@@ -8,6 +8,9 @@ const path = require('node:path')
 const SKILL_NAME = 'wechat-miniprogram-native'
 const SKILL_ROOT = path.resolve(__dirname, '..')
 const SKILL_FILES = ['SKILL.md', 'references', 'scripts', 'agents']
+const SKILL_VERSION = require('../package.json').version
+// Written into each copy so a later run can report what it replaced.
+const VERSION_FILE = '.version'
 
 // Documented skill folders, checked 2026-12-07. `home` detects the agent; `user` and `project` hold skills.
 // Codex and Gemini CLI both read .agents/skills, so one copy there serves both.
@@ -26,6 +29,7 @@ const AGENTS = {
 const USAGE = `Install the ${SKILL_NAME} skill into coding agents.
 
 Usage: install [agent...] [options]
+       Run it again at any time to upgrade to the latest version.
 
 Agents: ${Object.keys(AGENTS).join(', ')}, all
         With none named, installs for every agent found on this machine.
@@ -36,13 +40,14 @@ Options:
   --force          replace an existing symlink that points elsewhere
   --uninstall      remove the skill from the selected agents
   --dry-run        show what would change without changing anything
+  --version        print the version this installer carries
   -h, --help       show this help`
 
 class UsageError extends Error {}
 
 function parseArguments(argv) {
-  const options = { agents: [], projectDirectory: null, link: false, force: false, uninstall: false, dryRun: false, help: false }
-  const flags = { '--link': 'link', '--force': 'force', '--uninstall': 'uninstall', '--dry-run': 'dryRun', '--help': 'help', '-h': 'help' }
+  const options = { agents: [], projectDirectory: null, link: false, force: false, uninstall: false, dryRun: false, help: false, version: false }
+  const flags = { '--link': 'link', '--force': 'force', '--uninstall': 'uninstall', '--dry-run': 'dryRun', '--help': 'help', '-h': 'help', '--version': 'version', '-v': 'version' }
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index]
     if (argument === '--project') {
@@ -89,8 +94,18 @@ function realPathOrNull(target) {
   }
 }
 
+function installedVersion(target) {
+  try {
+    return fs.readFileSync(path.join(target, VERSION_FILE), 'utf8').trim()
+  } catch (error) {
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return null
+    throw error
+  }
+}
+
 function installInto(target, options) {
   const entry = existingEntry(target)
+  const previousVersion = entry ? installedVersion(target) : null
   const destination = entry ? realPathOrNull(target) : null
   const pointsHere = destination === fs.realpathSync(SKILL_ROOT)
   if (entry?.isSymbolicLink() && destination !== null) {
@@ -99,7 +114,10 @@ function installInto(target, options) {
   }
   // Reached through a symlinked skills folder; replacing it would delete our own source.
   if (pointsHere) return 'already this checkout'
-  if (options.dryRun) return options.link ? 'would link' : 'would copy'
+  if (options.dryRun) {
+    if (options.link) return 'would link'
+    return entry ? `would replace ${previousVersion ?? 'existing copy'} with ${SKILL_VERSION}` : `would install ${SKILL_VERSION}`
+  }
 
   if (entry?.isSymbolicLink()) fs.unlinkSync(target)
   else if (entry) fs.rmSync(target, { recursive: true, force: true })
@@ -111,7 +129,10 @@ function installInto(target, options) {
   for (const name of SKILL_FILES) {
     fs.cpSync(path.join(SKILL_ROOT, name), path.join(target, name), { recursive: true })
   }
-  return entry ? 'updated' : 'installed'
+  fs.writeFileSync(path.join(target, VERSION_FILE), `${SKILL_VERSION}\n`)
+  if (!entry) return `installed ${SKILL_VERSION}`
+  if (previousVersion === SKILL_VERSION) return `reinstalled ${SKILL_VERSION}`
+  return `updated ${previousVersion ?? 'existing copy'} to ${SKILL_VERSION}`
 }
 
 function uninstallFrom(target, options) {
@@ -127,6 +148,10 @@ function main() {
   const options = parseArguments(process.argv.slice(2))
   if (options.help) {
     console.log(USAGE)
+    return
+  }
+  if (options.version) {
+    console.log(SKILL_VERSION)
     return
   }
   const agentNames = selectAgents(options)

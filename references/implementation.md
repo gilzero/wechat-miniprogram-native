@@ -6,7 +6,7 @@ Contents: [Project setup](#project-setup) · [Wire the interaction](#wire-the-in
 
 ### AppID
 
-Start at the directory containing `project.config.json` and read its `appid` first, because it decides how much you can verify. The CLI rejects `touristappid` and a missing AppID (不存在此 AppID) for `cli open`, `cli build-npm` and `cli auto` alike, and an invented or copied placeholder can prevent the simulator from opening.
+Start at the directory containing `project.config.json` and read its `appid` first, because it decides how much you can verify. A `project.private.config.json` beside it overrides the same keys, `appid` included, so read both. The CLI rejects `touristappid` and a missing AppID (不存在此 AppID) for `cli open`, `cli build-npm` and `cli auto` alike, and an invented or copied placeholder can prevent the simulator from opening.
 
 - Preserve an existing AppID.
 - If the project has none that works, ask the user for the project's AppID, or to log in to DevTools and create a test AppID. Do not invent one.
@@ -42,17 +42,18 @@ If `package.json` lists a library but `miniprogram_npm` is missing:
 Use the native Mini Program template or a minimal JS project. Remove template demo pages and any custom navigation component the template registers. A minimal `project.config.json`:
 
 ```json
-{ "appid": "<appid>", "compileType": "miniprogram", "miniprogramRoot": "./", "libVersion": "<checked version>", "setting": { "es6": true, "enhance": true } }
+{ "appid": "<appid>", "projectname": "<name>", "compileType": "miniprogram", "miniprogramRoot": "./", "libVersion": "<checked version>", "setting": { "es6": true, "enhance": true } }
 ```
 
 - `libVersion` sets the base library DevTools debugs against. The oldest version real users may run is set separately, in the admin console's minimum base library setting (基础库最低版本设置).
-- `enhance` compiles newer syntax such as object spread.
+- `projectname` is required: `cli open` refuses a project whose config lacks `appid` or `projectname`.
+- `es6` and `enhance` together are DevTools' single "compile JS to ES5" switch; keep them equal.
 
 [Project configuration](https://developers.weixin.qq.com/miniprogram/dev/devtools/projectconfig.html) · [Project file types](https://developers.weixin.qq.com/miniprogram/dev/framework/quickstart/code.html)
 
 ### Pages and app.json
 
-Register the application with `App({})` and each ordinary page with `Page({...})`. Register page paths without an extension in `app.json`. Match each route to a JS file (or TS with the compiler configured) and a WXML file with the same basename. Use page JSON for a title or other page-specific configuration and WXSS where layout needs it. This single-page configuration expects a settings page and a sitemap file.
+Register the application with `App({})` and each ordinary page with `Page({...})`. Register page paths without an extension in `app.json`. Match each route to a JS file (or TS with the compiler configured) and a WXML file with the same basename. Use page JSON for a title or other page-specific configuration and WXSS where layout needs it. This single-page configuration expects a settings page. The app configuration page now marks `sitemap.json` as retired (已下线) while still listing `sitemapLocation` as required (checked 2026-12-07), so keep the key and an allow-all file in a new project, leave an existing project's as it is, and promise nothing about search indexing.
 
 ```json
 {
@@ -81,7 +82,7 @@ Register the application with `App({})` and each ordinary page with `Page({...})
 
 ### Renderer
 
-Inspect renderer settings on existing pages. If Skyline is required, verify the needed controls and system navigation on the target client before choosing a template or changing the renderer. Embedding an H5 site via `<web-view>` is a different architecture and falls outside this skill. [App configuration](https://developers.weixin.qq.com/miniprogram/dev/reference/configuration/app.html) · [Skyline migration guide](https://developers.weixin.qq.com/miniprogram/dev/framework/runtime/skyline/migration/index.html)
+Check `renderer` in `app.json` and in each page's JSON before touching navigation. A Skyline page has no system navigation bar: its custom header is required there, not a simulated control, so keep it and say why, and inside its `navigator` nest only `text`. A new stock project stays on the default WebView renderer; never switch a renderer to make a control available without asking. Embedding an H5 site via `<web-view>` is a different architecture and falls outside this skill. [App configuration](https://developers.weixin.qq.com/miniprogram/dev/reference/configuration/app.html) · [Skyline migration guide](https://developers.weixin.qq.com/miniprogram/dev/framework/runtime/skyline/migration/index.html)
 
 ## Wire the interaction
 
@@ -90,7 +91,8 @@ Inspect renderer settings on existing pages. If Skyline is required, verify the 
 - For detail pages use `navigator` or `wx.navigateTo`, pass a stable record ID in the route, and read it in `onLoad(options)`. Use the native back stack.
 - For a configured tab destination use `open-type="switchTab"` or `wx.switchTab` with its page path and no query string.
 - Refresh in `onShow` when a returning user should see edits.
-- A detail page opened from a share or scan has nothing to go back to: when `getCurrentPages().length === 1`, offer a stock link to the home tab, or the tab that lists that record, with `wx.switchTab` or `wx.reLaunch`.
+- A detail page opened from a share or scan has nothing to go back to, and `wx.navigateBack` fails when the stack holds one page. WeChat already shows a "back to home" button in the system navigation bar when the bottom page is not the home page, so add your own link only to reach somewhere else, such as the tab that lists that record: when `getCurrentPages().length === 1`, offer it with `wx.switchTab` or `wx.reLaunch`, and after an edit on such a page go there instead of calling `wx.navigateBack`.
+- The page stack holds at most ten pages. A flow that could go deeper, such as detail to related detail, uses `wx.redirectTo` for the later steps.
 
 [Page routing](https://developers.weixin.qq.com/miniprogram/dev/framework/app-service/route.html)
 
@@ -99,12 +101,14 @@ Inspect renderer settings on existing pages. If Skyline is required, verify the 
 - Bind handlers in WXML. Keep renderable state in `data` and update the changed fields with `this.setData(...)`.
 - Use `event.detail.value` for a changed form control. A selector picker returns an index into its range, while a date picker returns a date string.
 - Display the new choice in `bindchange` and leave it unchanged in `bindcancel`.
+- Pull-to-refresh is off by default. Set `"enablePullDownRefresh": true` in the page JSON, reload in `onPullDownRefresh`, and call `wx.stopPullDownRefresh()` when the reload succeeds and when it fails, or the indicator stays on screen.
 
 [Picker](https://developers.weixin.qq.com/miniprogram/dev/component/picker.html)
 
 ### Forms
 
 - Place named controls inside `<form bindsubmit="save">` with `<button type="primary" form-type="submit">Save</button>`. Read the fields from `event.detail.value`.
+- Wrap a control and its text in `label` so tapping the text operates the control. `label` binds `button`, `checkbox`, `radio`, `switch` and `input`; a `picker` is not bindable, so its own content is the tap target.
 - Preserve pending input while saving, prevent duplicate submits, clear loading on failure and acknowledge success only after persistence succeeds.
 
 [Form](https://developers.weixin.qq.com/miniprogram/dev/component/form.html) · [Button](https://developers.weixin.qq.com/miniprogram/dev/component/button.html)
@@ -124,7 +128,9 @@ WeChat reviews an `<input type="nickname">` value when the field loses focus and
 - Use `wx` storage for device-local preferences and the app's backend for shared records.
 - Storage is limited (10 MB per user per Mini Program, 1 MB per key at the time of writing), so handle write failures. Record a control's new value in `data` when it changes, so that reverting after a failed save is a real change the view re-renders.
 - For network features check the configured server domains, HTTPS and the HTTP status in `wx.request`'s success callback, which also runs for 4xx and 5xx responses.
+- `wx.request`, `wx.uploadFile`, `wx.downloadFile` and `wx.login` do not support promise style: `await wx.request(...)` yields a task object, not the response. Wrap them once in a helper that returns a `Promise` from `success` and `fail`. Most other async `wx` calls return a promise when called without callbacks, and a rejected one needs `try`/`catch`.
 - For privacy-sensitive actions use the platform's documented user gesture and official privacy prompt where applicable. Handle refusal on the page that requested the feature.
+- `wx.getSystemInfo` and `wx.getSystemInfoSync` are no longer maintained (since base library 2.20.1). Use `wx.getWindowInfo`, `wx.getDeviceInfo`, `wx.getAppBaseInfo`, `wx.getSystemSetting` or `wx.getAppAuthorizeSetting`, which are synchronous and return an object, and fall back to the old call only when the project supports clients below 2.20.1. Likewise use `wx.chooseMedia` in place of `wx.chooseImage`; it returns `tempFiles[].tempFilePath`.
 - Avoid `wx.getUserInfo` and `wx.getUserProfile`, which no longer return real profile data. Collect an avatar with `<button open-type="chooseAvatar">` and a nickname with `<input type="nickname">`, and identify users through `wx.login` exchanged on the backend.
 
 [Network guide](https://developers.weixin.qq.com/miniprogram/dev/framework/ability/network.html) · [Privacy authorization](https://developers.weixin.qq.com/miniprogram/dev/framework/user-privacy/PrivacyAuthorize.html)
@@ -132,12 +138,15 @@ WeChat reviews an `<input type="nickname">` value when the field loses focus and
 ## Platform requirements
 
 - **Login:** call `wx.login` silently at launch, exchange the code on the backend (`code2Session`) for a session, and log in again when an action finds the session expired. Never ship the AppSecret in the Mini Program.
-- **Payment:** call `wx.requestPayment` with parameters the backend signs after creating the order on a WeChat Pay merchant account, and treat the order as paid only when the backend confirms it, not on the client callback. Refunds also go through the backend.
-- **Privacy:** request location and other personal data from a user tap on the feature that needs it, keep the page usable without it, declare location APIs such as `getLocation` and `chooseLocation` in `app.json` `requiredPrivateInfos`, and keep the privacy guide (用户隐私保护指引) in the admin console in step with the data the app collects.
-- **Notifications:** request subscription messages with `wx.requestSubscribeMessage` as the first call in a button's `bindtap` handler, before any `await`, then continue the action whatever the user chose. On a `form-type="submit"` button, put the request in that button's `bindtap`, which fires on the same tap as the form's `bindsubmit`, and do not make the submission wait for it. Use template IDs configured in the admin console, and send the messages from the backend.
+- **Payment:** call `wx.requestPayment` with parameters the backend signs after creating the order on a WeChat Pay merchant account, and treat the order as paid only when the backend confirms it, not on the client callback. Refunds also go through the backend. That path is for physical goods and offline services. Virtual goods (memberships, unlocking features or content, tokens, tips, virtual gifts) must use Mini Program virtual payment, `wx.requestVirtualPayment`, which has its own eligibility rules and on iOS goes through Apple; steering users elsewhere to pay is a violation. Decide which kind the product sells before designing checkout, and read the [virtual payment guide](https://developers.weixin.qq.com/miniprogram/dev/platform-capabilities/business-capabilities/virtual-payment.html) when it is virtual.
+- **Privacy:** request location and other personal data from a user tap on the feature that needs it, keep the page usable without it, declare location APIs such as `getLocation` and `chooseLocation` in `app.json` `requiredPrivateInfos`, and keep the privacy guide (用户隐私保护指引) in the admin console in step with the data the app collects. The guide is enforced at runtime: an interface or component whose data type is not declared there is disabled outright, and this covers more than location, including `<button open-type="chooseAvatar">`, `<input type="nickname">`, `wx.setClipboardData`, `wx.chooseMedia` and `getPhoneNumber`. List every such control a design uses under platform requirements so the user can declare it. No consent code is needed: the first time a privacy interface is used WeChat shows its own prompt, and a refusal arrives as that call's failure, which the page handles like any other refusal. Until the user has agreed, `<input type="nickname">` behaves as a plain text input.
+- **Notifications:** request subscription messages with `wx.requestSubscribeMessage` as the first call in a button's `bindtap` handler, before any `await`, then continue the action whatever the user chose. On a `form-type="submit"` button, put the request in that button's `bindtap`, which fires on the same tap as the form's `bindsubmit`, and do not make the submission wait for it. Use template IDs configured in the admin console, and send the messages from the backend. One call takes at most five template IDs. The result maps each template ID to `accept`, `reject` or `ban`; send that to the backend, which may only message accepted templates. A payment callback also counts as a user gesture, so an order or shipping notification can be requested in `wx.requestPayment`'s `success` or `complete`. Never make subscribing a condition for continuing, which review treats as forced subscription.
+- **Location:** declaring an API in `requiredPrivateInfos` is not enough. Each location API must also be switched on in the admin console (开发 → 开发管理 → 接口设置) or submission is blocked, `wx.getLocation` is open only to certain service categories, and `app.json` needs `permission["scope.userLocation"].desc`, a purpose string of at most 30 characters. Prefer `wx.chooseLocation` when the user is picking a place and `wx.getFuzzyLocation` when a rough position will do, and list the console step under platform requirements. Request `type: 'gcj02'` for coordinates passed to `wx.openLocation`.
+- **Refused permissions:** once a user refuses a permission, calling the API again goes straight to `fail` with no prompt. Keep the feature's manual path usable, explain beside it what the permission is for, and offer `<button open-type="openSetting">`, the only way back to the choice, which works only from a tap.
+- **Sharing:** a page can be forwarded only if it defines `onShareAppMessage`, so add it to pages worth sharing and give it a `path` that opens that record. Add `onShareTimeline` (Moments) only to a page that still works in single-page mode, where there is no login state, no navigation to other pages, no tab bar, and `form`, `navigator`, `button open-type`, payment and `wx.switchTab` are disabled: in practice a read-only public page.
 - **Phone number:** `<button open-type="getPhoneNumber">` is limited by account type and may be charged. Check current eligibility before designing around it and keep a manual-entry fallback.
 
-[Login](https://developers.weixin.qq.com/miniprogram/dev/framework/open-ability/login.html) · [Subscription messages](https://developers.weixin.qq.com/miniprogram/dev/framework/open-ability/subscribe-message.html) · [Phone number](https://developers.weixin.qq.com/miniprogram/dev/framework/open-ability/getPhoneNumber.html)
+[Login](https://developers.weixin.qq.com/miniprogram/dev/framework/open-ability/login.html) · [Privacy authorization](https://developers.weixin.qq.com/miniprogram/dev/framework/user-privacy/PrivacyAuthorize.html) · [Sharing to Moments](https://developers.weixin.qq.com/miniprogram/dev/framework/open-ability/share-timeline.html) · [Subscription messages](https://developers.weixin.qq.com/miniprogram/dev/framework/open-ability/subscribe-message.html) · [Phone number](https://developers.weixin.qq.com/miniprogram/dev/framework/open-ability/getPhoneNumber.html)
 
 ## Record version checks
 
@@ -151,7 +160,7 @@ The release log has no `.md` copy. Fetch its HTML with `curl --compressed` (the 
 
 Open the directory containing `project.config.json` in WeChat DevTools and compile.
 
-- With the CLI available and its service port enabled (DevTools → Settings → Security), use `cli open --project <directory>`. On macOS the CLI is `/Applications/wechatwebdevtools.app/Contents/MacOS/cli`; on Windows it is `cli.bat` in the DevTools install directory.
+- With the CLI available and its service port enabled (DevTools → Settings → Security), use `cli open --project <absolute directory>` (the CLI rejects a relative path). On macOS the CLI is `/Applications/wechatwebdevtools.app/Contents/MacOS/cli`; on Windows it is `cli.bat` in the DevTools install directory.
 - Run `cli build-npm --project <directory>` after changing npm dependencies.
 - Read the output of every CLI command, including `build-npm`, and confirm that the project actually opened: the CLI can print an AppID error and still exit successfully.
 - Inspect compiler diagnostics and exercise the requested flow in the simulator, including back or tab navigation, cancellation and failure where relevant.
@@ -178,6 +187,8 @@ console.log(checkRoutes('miniprogram'))
 - Several pages can be loaded in one script, for example a list and the detail page that edits its records. Each keeps its own `calls` and `storage`, they share required modules such as the sample-data module, and passing the same `app` object to each shares `getApp()`.
 - Call `resetModules()` or pass `fresh: true` to start the next scenario from unmodified modules.
 - `wx.getStorage` fails for a key that was never stored, as on a device.
+- `wx.getWindowInfo`, `getDeviceInfo`, `getSystemSetting`, `getAppAuthorizeSetting` and `getMenuButtonBoundingClientRect` return an object synchronously, taken from `results` (empty by default).
+- `wx.request`, `uploadFile`, `downloadFile` and `login` deliver results only through callbacks and never return a promise, and `wx.navigateBack` fails when `stack` is 1, both as on a device. Supply response bodies through `results`, for example `{ request: { statusCode: 200, data: [] } }`.
 - Save the check script in the project (for example `checks/` or `tests/`), loading `mock-wx.js` from a path given by an environment variable or argument, and list the scenarios it covers in the report. A claim that checks passed is only useful if the user can rerun them.
 - Stack traces printed while a simulated failure runs come from the page's own error logging and are expected; judge the run by its assertions.
 
