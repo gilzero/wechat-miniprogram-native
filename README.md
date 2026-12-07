@@ -12,7 +12,13 @@ One command installs it for every supported agent found on your machine:
 npx --yes github:gilzero/wechat-miniprogram-native
 ```
 
-To upgrade, run the same command again: it fetches the latest version, replaces the installed copy and prints the old and new version numbers. `--yes` skips npm's confirmation, so the command also works when a coding agent runs it for you.
+To upgrade, run the same command again: it fetches the latest version, replaces the installed copy and prints the old and new version numbers. `--yes` skips npm's confirmation, so the command also works when a coding agent runs it for you. `bunx github:gilzero/wechat-miniprogram-native` works the same way.
+
+To install a specific version, add its tag. Releases are tagged `v<version>`; see the [tags](https://github.com/gilzero/wechat-miniprogram-native/tags) for the list.
+
+```bash
+npx --yes github:gilzero/wechat-miniprogram-native#v1.0.2
+```
 
 Name agents to pick them, or install into a project instead of your user folder:
 

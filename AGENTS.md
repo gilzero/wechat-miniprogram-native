@@ -93,5 +93,6 @@ The installer writes to the folders each agent documents (checked 2026-12-07). R
 ## Versioning and release
 
 - The version lives in `package.json`. Bump the patch level unless told otherwise.
+- Tag each release commit `v<version>` (for example `git tag v1.0.2 && git push origin v1.0.2`). Users pin a version with `npx --yes github:gilzero/wechat-miniprogram-native#v1.0.2`.
 - `package.json` is marked `private` so the package cannot be published to npm by accident; installation is from GitHub.
 - The `npx github:` install only works for people who can read the repository.
