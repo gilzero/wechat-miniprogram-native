@@ -1,15 +1,17 @@
 // @file: mock-wx.js
 // @desc: load page handlers with stubbed wx
 //
-// Usage (bun or node, CommonJS page files built with Page() or Component()):
+// Usage (bun or node, CommonJS files built with Page(), Component() or App()):
 //   const { loadPage, checkRoutes } = require('<skill>/scripts/mock-wx.js')
 //   const { page, calls, storage } = loadPage('pages/orders/detail.js', { stack: 1 })
 //   page.onLoad({ id: '101' })
+//   const { page: app } = loadPage('app.js')  // then pass { app } when loading pages
 //   checkRoutes('miniprogram')  // [] or a list of unregistered or misused route targets
 //
-// As on a device, wx.request, uploadFile, downloadFile, connectSocket, login and
-// requestVirtualPayment never return a promise (await gives no response; wrap them in a
-// Promise), and wx.navigateBack fails when the page stack holds one page.
+// As on a device, wx.request, uploadFile, downloadFile, connectSocket, login,
+// requestVirtualPayment, requirePrivacyAuthorize and getPrivacySetting never return a
+// promise (await gives no response; wrap them in a Promise), and wx.navigateBack fails
+// when the page stack holds one page.
 //
 // Several pages can be loaded together: each keeps its own wx, calls and storage, and they
 // share required modules as in a real app. Call resetModules() (or pass fresh: true) to
@@ -40,7 +42,7 @@ const SYNC_OBJECT_APIS = ['getWindowInfo', 'getDeviceInfo', 'getSystemSetting', 
 
 // Documented as not supporting promise style; the task APIs return a task object instead.
 const TASK_APIS = new Set(['request', 'uploadFile', 'downloadFile', 'connectSocket'])
-const CALLBACK_ONLY_APIS = new Set([...TASK_APIS, 'login', 'requestVirtualPayment'])
+const CALLBACK_ONLY_APIS = new Set([...TASK_APIS, 'login', 'requestVirtualPayment', 'requirePrivacyAuthorize', 'getPrivacySetting'])
 
 function createTask() {
   const ignore = () => {}
@@ -76,7 +78,7 @@ function loadPage(pageFile, options = {}) {
   const failing = new Set(options.fail ?? [])
   const results = options.results ?? {}
   const sdkVersion = options.sdkVersion ?? '3.0.0'
-  const app = options.app ?? { globalData: {} }
+  let app = options.app ?? { globalData: {} }
 
   // Like wx, async-style methods return a promise only when called without callbacks,
   // and callback-only methods never do.
@@ -132,6 +134,7 @@ function loadPage(pageFile, options = {}) {
 
   let definition
   let isComponent = false
+  let isApp = false
   // Page code reads these globals when it runs, so each handler call reinstalls its own page's.
   const activate = () => {
     globalThis.wx = wx
@@ -146,6 +149,10 @@ function loadPage(pageFile, options = {}) {
     definition = componentDefinition
     isComponent = true
   }
+  globalThis.App = (appDefinition) => {
+    definition = appDefinition
+    isApp = true
+  }
 
   if (options.fresh) resetModules()
   const resolved = path.resolve(pageFile)
@@ -156,7 +163,7 @@ function loadPage(pageFile, options = {}) {
   for (const modulePath of Object.keys(require.cache)) {
     if (!loadedBefore.has(modulePath)) pageModules.add(modulePath)
   }
-  if (!definition) throw new Error(`${pageFile} did not call Page() or Component()`)
+  if (!definition) throw new Error(`${pageFile} did not call Page(), Component() or App()`)
 
   const page = {}
   const bindHandlers = (source) =>
@@ -171,6 +178,11 @@ function loadPage(pageFile, options = {}) {
           : member
       ])
     )
+  if (isApp) {
+    // An app has no view data, and its own handlers see it through getApp().
+    app = Object.assign(page, bindHandlers(definition))
+    return { page, wx, calls, storage, app }
+  }
   if (isComponent) {
     // Component pages keep handlers in `methods` and property defaults in `properties`.
     const propertyDefaults = Object.fromEntries(

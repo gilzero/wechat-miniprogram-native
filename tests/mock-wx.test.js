@@ -203,3 +203,47 @@ test('checkRoutes reads the url attribute in either quote style', () => {
     'pages/list/index.wxml: navigateTo to tab page pages/list/index; use switchTab'
   ])
 })
+
+test('app.js loads and its app object is shared with pages through getApp', () => {
+  writeFile(
+    'app.js',
+    `App({
+  globalData: { session: null },
+  onLaunch() {
+    wx.login({ success: ({ code }) => { getApp().globalData.session = code } })
+  }
+})`
+  )
+  const { page: app, calls } = loadPage(path.join(root, 'app.js'), { results: { login: { code: 'c1' } } })
+  app.onLaunch()
+  assert.equal(app.globalData.session, 'c1')
+  assert.equal(calls[0].name, 'login')
+  assert.equal(app.setData, undefined)
+
+  writeFile('pages/session/index.js', 'Page({ read() { this.setData({ session: getApp().globalData.session }) } })')
+  const { page } = loadPage(pagePath('session'), { app })
+  page.read()
+  assert.equal(page.data.session, 'c1')
+})
+
+test('privacy consent calls use callbacks and never return a promise', () => {
+  writeFile(
+    'pages/consent/index.js',
+    `Page({
+  ask() {
+    this.returned = wx.requirePrivacyAuthorize({
+      success: () => this.setData({ consent: 'granted' }),
+      fail: () => this.setData({ consent: 'refused' })
+    })
+  }
+})`
+  )
+  const granted = loadPage(pagePath('consent')).page
+  granted.ask()
+  assert.equal(granted.data.consent, 'granted')
+  assert.equal(granted.returned, undefined)
+
+  const refused = loadPage(pagePath('consent'), { fail: ['requirePrivacyAuthorize'] }).page
+  refused.ask()
+  assert.equal(refused.data.consent, 'refused')
+})
