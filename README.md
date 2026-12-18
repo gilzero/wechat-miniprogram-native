@@ -17,7 +17,7 @@ To upgrade, run the same command again: it fetches the latest version, replaces 
 To install a specific version, add its tag. Releases are tagged `v<version>`; see the [tags](https://github.com/gilzero/wechat-miniprogram-native/tags) for the list.
 
 ```bash
-npx --yes github:gilzero/wechat-miniprogram-native#v1.0.2
+npx --yes github:gilzero/wechat-miniprogram-native#v1.0.3
 ```
 
 Name agents to pick them, or install into a project instead of your user folder:
