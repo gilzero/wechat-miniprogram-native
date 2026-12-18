@@ -7,9 +7,9 @@
 //   page.onLoad({ id: '101' })
 //   checkRoutes('miniprogram')  // [] or a list of unregistered or misused route targets
 //
-// As on a device, wx.request, uploadFile, downloadFile, connectSocket and login never return a
-// promise (await gives no response; wrap them in a Promise), and wx.navigateBack fails when
-// the page stack holds one page.
+// As on a device, wx.request, uploadFile, downloadFile, connectSocket, login and
+// requestVirtualPayment never return a promise (await gives no response; wrap them in a
+// Promise), and wx.navigateBack fails when the page stack holds one page.
 //
 // Several pages can be loaded together: each keeps its own wx, calls and storage, and they
 // share required modules as in a real app. Call resetModules() (or pass fresh: true) to
@@ -35,12 +35,12 @@ function resetModules() {
   pageModules.clear()
 }
 
-// Documented as not supporting promise style; the first four return a task object instead.
 // Synchronous despite having no Sync suffix; each returns an object.
 const SYNC_OBJECT_APIS = ['getWindowInfo', 'getDeviceInfo', 'getSystemSetting', 'getAppAuthorizeSetting', 'getMenuButtonBoundingClientRect']
 
+// Documented as not supporting promise style; the task APIs return a task object instead.
 const TASK_APIS = new Set(['request', 'uploadFile', 'downloadFile', 'connectSocket'])
-const CALLBACK_ONLY_APIS = new Set([...TASK_APIS, 'login'])
+const CALLBACK_ONLY_APIS = new Set([...TASK_APIS, 'login', 'requestVirtualPayment'])
 
 function createTask() {
   const ignore = () => {}

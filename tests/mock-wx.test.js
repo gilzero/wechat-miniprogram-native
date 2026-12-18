@@ -127,6 +127,9 @@ Page({
   login() {
     this.loginReturn = wx.login({ success: ({ code }) => this.setData({ code }) })
   },
+  payVirtual() {
+    this.payReturn = wx.requestVirtualPayment({ success: () => this.setData({ paid: true }) })
+  },
   async back() {
     try {
       await wx.navigateBack()
@@ -138,7 +141,7 @@ Page({
 })
 `
 
-test('request and login use callbacks and never return a promise', async () => {
+test('request, login and virtual payment use callbacks and never return a promise', async () => {
   writeFile('pages/network/index.js', NETWORK_PAGE_SOURCE)
   const { page } = loadPage(pagePath('network'), {
     results: { request: { statusCode: 200, data: [] }, login: { code: 'abc' } }
@@ -154,6 +157,10 @@ test('request and login use callbacks and never return a promise', async () => {
   page.login()
   assert.equal(page.data.code, 'abc')
   assert.equal(page.loginReturn, undefined)
+
+  page.payVirtual()
+  assert.equal(page.data.paid, true)
+  assert.equal(page.payReturn, undefined)
 })
 
 test('navigateBack fails when the stack holds one page', async () => {
