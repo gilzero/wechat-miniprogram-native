@@ -29,13 +29,13 @@ Omit bespoke components, custom headers and tabs, simulated controls, branded sk
 
 For a gesture or widget with no stock equivalent, adapt the interaction to a standard choice, action or page. If that changes an essential requirement, explain the tradeoff before implementing it.
 
-For a design request, give a page map (tabs and page-stack flows), then describe each page in this shape, then list platform requirements and open product questions. Write titles and copy in the user's language (for example 标题「我的预约」), and mark pages that can be opened from a share or notification, which need `onShareAppMessage` to be shareable and, since WeChat's own home button only returns to the home page, a link to the tab that lists that record when that is a different tab. The Page, Content, Actions and States labels may stay in English:
+For a design request, give a page map (tabs and page-stack flows), then describe each page in this shape, then list platform requirements and open product questions. Write titles and copy in the user's language (for example 标题「我的预约」), and mark pages that can be opened from a share or notification, which need `onShareAppMessage` to be shareable and, since WeChat's own home button only returns to the home page, a link to the tab that lists that record when that is a different tab. For each confirmation, say what dismissing it does. The Page, Content, Actions and States labels may stay in English:
 
 ```text
 Page: pages/orders/index — title "My Orders" (tab: Orders); a data-driven title reads e.g. title: order number via wx.setNavigationBarTitle
 Content: list of order rows (number, date, status) → pages/orders/detail?id=…
 Actions: pull-to-refresh (enablePullDownRefresh); row tap opens detail
-States: first load: "Loading…" in the list area · empty: "No orders yet" + navigator "Browse products" · request failure: retry button
+States: first load: "Loading…" in the list area · empty: "No orders yet" + navigator "Browse products" · request failure: retry button · detail pages also: record not found, and opened from a share or notification: link to the Orders tab
 ```
 
 ## Check current platform support
